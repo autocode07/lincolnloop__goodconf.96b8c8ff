@@ -58,37 +58,36 @@ class GoodConfConfigDict(SettingsConfigDict):
 config_keys |= set(GoodConfConfigDict.__annotations__.keys())
 
 
-def _load_config(path: str) -> dict[str, Any]:
+def _load_config(path: str) ->dict[str, Any]:
     """
     Given a file path, parse it based on its extension (YAML, TOML or JSON)
     and return the values as a Python dictionary. JSON is the default if an
     extension can't be determined.
     """
-    __, ext = os.path.splitext(path)
-    if ext in [".yaml", ".yml"]:
+    # Check if file exists
+    if not os.path.exists(path):
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path)
+    
+    # Determine file extension (convert to lowercase for case-insensitive matching)
+    ext = os.path.splitext(path)[1].lower()
+    
+    # Read the file contents
+    with open(path, 'r') as f:
+        content = f.read()
+    
+    # Parse based on file extension
+    if ext in ['.yaml', '.yml']:
+        # Use ruamel.yaml for YAML parsing
         import ruamel.yaml
-
-        yaml = ruamel.yaml.YAML(typ="safe", pure=True)
-        loader = yaml.load
-    elif ext == ".toml":
-        try:
-            import tomllib
-
-            def load(stream):
-                return tomllib.loads(f.read())
-        except ImportError:  # Fallback for Python < 3.11
-            import tomlkit
-
-            def load(stream):
-                return tomlkit.load(f).unwrap()
-
-        loader = load
-
+        yaml = ruamel.yaml.YAML(typ='safe')
+        return dict(yaml.load(content))
+    elif ext == '.toml':
+        # Use tomlkit for TOML parsing
+        import tomlkit
+        return dict(tomlkit.loads(content))
     else:
-        loader = json.load
-    with open(path) as f:
-        config = loader(f)
-    return config or {}
+        # Default to JSON (including for .json extension or unknown extensions)
+        return json.loads(content)
 
 
 def _find_file(filename: str, require: bool = True) -> str | None:
