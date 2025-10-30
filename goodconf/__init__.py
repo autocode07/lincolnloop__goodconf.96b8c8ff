@@ -145,7 +145,9 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
     """
 
     def __init__(self, settings_cls: type[BaseSettings]):
+        """TODO: Implement this function"""
         super().__init__(settings_cls)
+        self.settings_cls = settings_cls
 
     def get_field_value(
         self, field: FieldInfo, field_name: str
