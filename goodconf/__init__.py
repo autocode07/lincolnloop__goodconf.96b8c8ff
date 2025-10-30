@@ -188,24 +188,25 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
 class GoodConf(BaseSettings):
     _config_file: str = PrivateAttr(None)
 
-    def __init__(self, load: bool = False, config_file: str | None = None, **kwargs):
+    def __init__(self, load: bool=False, config_file: (str | None)=None, **kwargs):
         """
         :param load: load config file on instantiation [default: False].
 
         A docstring defined on the class should be a plain-text description
         used as a header when generating a configuration file.
         """
-        # At this point __pydantic_private__ is None, so setting self.config_file
-        # raises an error. To avoid this error, explicitly set
-        # __pydantic_private__ to {} prior to setting self._config_file.
-        _object_setattr(self, "__pydantic_private__", {})
-        self._config_file = config_file
-
-        # Emulate Pydantic behavior, load immediately
-        if kwargs:
-            return super().__init__(**kwargs)
+        # If a specific config file is provided, use it
+        if config_file:
+            values = _load_config(config_file)
+            log.info("Loading config from %s", config_file)
+            super().__init__(**values, **kwargs)
+            _object_setattr(self, "_config_file", config_file)
+        # If load is True, try to find and load a config file
         elif load:
-            return self.load()
+            self.load()
+        # Otherwise, initialize with provided kwargs
+        else:
+            super().__init__(**kwargs)
 
     @classmethod
     def settings_customise_sources(
