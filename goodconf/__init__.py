@@ -185,7 +185,7 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
         return "FileConfigSettingsSource()"
 
 
-class GoodConf(BaseSettings):
+class GoodConf():
     _config_file: str = PrivateAttr(None)
 
     def __init__(self, load: bool = False, config_file: str | None = None, **kwargs):
