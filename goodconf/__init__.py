@@ -188,6 +188,15 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
 class GoodConf(BaseSettings):
     _config_file: str = PrivateAttr(None)
 
+    model_config = GoodConfConfigDict()
+
+    @classmethod
+    def get_initial(cls, **override) -> dict:
+        return {
+            k: override.get(k, initial_for_field(k, v))
+            for k, v in cls.model_fields.items()
+        }
+
     def __init__(self, load: bool = False, config_file: str | None = None, **kwargs):
         """
         :param load: load config file on instantiation [default: False].
@@ -208,42 +217,29 @@ class GoodConf(BaseSettings):
             return self.load()
 
     @classmethod
-    def settings_customise_sources(
-        cls,
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Load environment variables before init"""
-        return (
-            init_settings,
-            env_settings,
-            dotenv_settings,
-            FileConfigSettingsSource(settings_cls),
-            file_secret_settings,
-        )
+    def generate_markdown(cls) -> str:
+        """
+        Documents values in markdown
+        """
+        lines = []
+        if cls.__doc__:
+            lines.extend([f"# {cls.__doc__}", ""])
 
-    model_config = GoodConfConfigDict()
-
-    def load(self, filename: str | None = None) -> None:
-        """Find config file and set values"""
-        if filename:
-            values = _load_config(filename)
-            log.info("Loading config from %s", filename)
-        else:
-            values = {}
-        super().__init__(**values)
-        if filename:
-            _object_setattr(self, "_config_file", filename)
-
-    @classmethod
-    def get_initial(cls, **override) -> dict:
-        return {
-            k: override.get(k, initial_for_field(k, v))
-            for k, v in cls.model_fields.items()
-        }
+        for k, field_info in cls.model_fields.items():
+            lines.append(f"* **{k}**")
+            if field_info.is_required():
+                lines[-1] = f"{lines[-1]} _REQUIRED_"
+            if field_info.description:
+                lines.append(f"  * description: {field_info.description}")
+            # We want to append a line with the field_info type, and sometimes
+            # field_info.annotation looks the way we want, like 'list[str]', but
+            # other times, it includes some extra text, like '<class 'bool'>'.
+            # Therefore, we have some logic to make the type show up the way we want.
+            field_type = _fieldinfo_to_str(field_info)
+            lines.append(f"  * type: `{field_type}`")
+            if field_info.default not in [None, PydanticUndefined]:
+                lines.append(f"  * default: `{field_info.default}`")
+        return "\n".join(lines)
 
     @classmethod
     def generate_yaml(cls, **override) -> str:
@@ -281,6 +277,41 @@ class GoodConf(BaseSettings):
         """
         return json.dumps(cls.get_initial(**override), indent=2)
 
+    def django_manage(self, args: list[str] | None = None):
+        args = args or sys.argv
+        from .contrib.django import execute_from_command_line_with_config
+
+        execute_from_command_line_with_config(self, args)
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Load environment variables before init"""
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            FileConfigSettingsSource(settings_cls),
+            file_secret_settings,
+        )
+
+    def load(self, filename: str | None = None) -> None:
+        """Find config file and set values"""
+        if filename:
+            values = _load_config(filename)
+            log.info("Loading config from %s", filename)
+        else:
+            values = {}
+        super().__init__(**values)
+        if filename:
+            _object_setattr(self, "_config_file", filename)
+
     @classmethod
     def generate_toml(cls, **override) -> str:
         """
@@ -300,34 +331,3 @@ class GoodConf(BaseSettings):
                 description = cast(str, cls.model_fields[k].description)
                 cast(Item, document[k]).comment(description)
         return tomlkit.dumps(document)
-
-    @classmethod
-    def generate_markdown(cls) -> str:
-        """
-        Documents values in markdown
-        """
-        lines = []
-        if cls.__doc__:
-            lines.extend([f"# {cls.__doc__}", ""])
-
-        for k, field_info in cls.model_fields.items():
-            lines.append(f"* **{k}**")
-            if field_info.is_required():
-                lines[-1] = f"{lines[-1]} _REQUIRED_"
-            if field_info.description:
-                lines.append(f"  * description: {field_info.description}")
-            # We want to append a line with the field_info type, and sometimes
-            # field_info.annotation looks the way we want, like 'list[str]', but
-            # other times, it includes some extra text, like '<class 'bool'>'.
-            # Therefore, we have some logic to make the type show up the way we want.
-            field_type = _fieldinfo_to_str(field_info)
-            lines.append(f"  * type: `{field_type}`")
-            if field_info.default not in [None, PydanticUndefined]:
-                lines.append(f"  * default: `{field_info.default}`")
-        return "\n".join(lines)
-
-    def django_manage(self, args: list[str] | None = None):
-        args = args or sys.argv
-        from .contrib.django import execute_from_command_line_with_config
-
-        execute_from_command_line_with_config(self, args)
