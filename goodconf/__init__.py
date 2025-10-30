@@ -239,11 +239,17 @@ class GoodConf(BaseSettings):
             _object_setattr(self, "_config_file", filename)
 
     @classmethod
-    def get_initial(cls, **override) -> dict:
-        return {
-            k: override.get(k, initial_for_field(k, v))
-            for k, v in cls.model_fields.items()
-        }
+    @classmethod
+    def get_initial(cls, **override) ->dict:
+        """TODO: Implement this function"""
+        initial_values = {}
+        for name, field_info in cls.model_fields.items():
+            initial_values[name] = initial_for_field(name, field_info)
+    
+        # Apply any overrides
+        initial_values.update(override)
+    
+        return initial_values
 
     @classmethod
     def generate_yaml(cls, **override) -> str:
