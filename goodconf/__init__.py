@@ -172,13 +172,13 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
                 if selected_config_file:
                     break
         if selected_config_file:
-            values = _load_config(selected_config_file)
-            log.info("Loading config from %s", selected_config_file)
-            settings._config_file = selected_config_file
-        else:
             values = {}
             log.info("No config file specified. Loading with environment variables.")
             settings._config_file = None
+        else:
+            values = _load_config(selected_config_file)
+            log.info("Loading config from %s", selected_config_file)
+            settings._config_file = selected_config_file
         return values
 
     def __repr__(self) -> str:
