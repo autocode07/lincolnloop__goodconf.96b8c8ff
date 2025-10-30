@@ -154,32 +154,31 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
         return None, "", False
 
     def __call__(self) -> dict[str, Any]:
-        settings = cast(GoodConf, self.settings_cls)
-        selected_config_file = None
-        # already loaded from a file
-        if not isinstance(settings._config_file, ModelPrivateAttr):
-            return {}
-        elif (
-            settings.model_config.get("file_env_var")
-            and settings.model_config["file_env_var"] in os.environ
-        ):
-            selected_config_file = _find_file(
-                os.environ[settings.model_config["file_env_var"]]
-            )
-        else:
-            for filename in settings.model_config.get("default_files") or []:
-                selected_config_file = _find_file(filename, require=False)
-                if selected_config_file:
-                    break
-        if selected_config_file:
-            values = _load_config(selected_config_file)
-            log.info("Loading config from %s", selected_config_file)
-            settings._config_file = selected_config_file
-        else:
-            values = {}
-            log.info("No config file specified. Loading with environment variables.")
-            settings._config_file = None
-        return values
+        """
+        Load configuration from a file based on the model's configuration.
+    
+        Returns:
+            A dictionary of configuration values loaded from a file.
+        """
+        settings_cls = self.settings_cls
+        config = settings_cls.model_config
+
+        # Check for file environment variable
+        if config.get('file_env_var'):
+            file_path = os.environ.get(config['file_env_var'])
+            if file_path:
+                return _load_config(_find_file(file_path))
+
+        # Check default files
+        default_files = config.get('default_files', [])
+        for filename in default_files:
+            try:
+                return _load_config(_find_file(filename, require=False))
+            except FileNotFoundError:
+                continue
+
+        # No configuration file found
+        return {}
 
     def __repr__(self) -> str:
         return "FileConfigSettingsSource()"
